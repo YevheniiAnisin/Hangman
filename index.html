@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Шибениця</title>
+<meta name="claude:search" content="Гра «Шибениця» українською: потрібно вгадати загадане слово по літерах, маючи 7 спроб. Є категорії слів (тварини, їжа, міста, медицина), екранна клавіатура з українським алфавітом і підтримка фізичної клавіатури. Схожа на класичну Hangman.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3ec;--card:#ffffff;--ink:#1f2d24;--muted:#5a6b60;--line:#cdd9cf;--accent:#2f6f4f;--accent-ink:#ffffff;--ok:#0f7a3d;--okbg:#dcf3e4;--bad:#b42318;--badbg:#fde8e6;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a14;--card:#182620;--ink:#eaf3ec;--muted:#9db3a4;--line:#2c4035;--accent:#6fcf9b;--accent-ink:#0b2016;--ok:#7be0a3;--okbg:#14391f;--bad:#ff9d93;--badbg:#3d1613;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a14;--card:#182620;--ink:#eaf3ec;--muted:#9db3a4;--line:#2c4035;--accent:#6fcf9b;--accent-ink:#0b2016;--ok:#7be0a3;--okbg:#14391f;--bad:#ff9d93;--badbg:#3d1613;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:520px;padding:20px 14px 32px}
+h1{font-family:"Unbounded",system-ui,sans-serif;font-size:1.6rem;margin:0 0 4px}
+.sub{margin:0 0 14px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:15px}
+svg{display:block;width:100%;max-width:230px;margin:6px auto;height:auto}
+svg .g{stroke:var(--ink);stroke-width:5;stroke-linecap:round;fill:none}
+svg .p{stroke:var(--bad);stroke-width:5;stroke-linecap:round;fill:none;display:none}
+svg .p.on{display:inline}
+.word{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0 4px;min-height:52px}
+.slot{width:34px;height:46px;border-bottom:4px solid var(--ink);text-align:center;font-family:"Unbounded",system-ui,sans-serif;font-size:1.5rem;line-height:44px;text-transform:uppercase}
+.kb{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;margin-top:14px}
+.k{font:inherit;font-weight:600;text-transform:uppercase;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:10px;min-height:46px;cursor:pointer}
+.k:hover:not(:disabled){border-color:var(--accent)}
+.k:disabled{cursor:default}
+.k.ok{border-color:var(--ok);background:var(--okbg)}
+.k.bad{border-color:var(--bad);background:var(--badbg);text-decoration:line-through}
+.k:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.msg{min-height:1.6em;margin:8px 0 0;text-align:center;font-weight:600}
+.msg.win{color:var(--ok)}.msg.lose{color:var(--bad)}
+.btn{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:13px 22px;cursor:pointer;min-height:48px;display:block;margin:12px auto 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Шибениця</h1>
+  <p class="sub">Вгадайте слово по літерах. Помилитись можна 6 разів.</p>
+  <section class="card">
+    <div class="row"><span id="cat"></span><span id="left"></span></div>
+    <svg viewBox="0 0 200 220" role="img" aria-label="Малюнок шибениці">
+      <path class="g" d="M20 205 H110 M50 205 V15 H140 V40"/>
+      <circle class="p" cx="140" cy="60" r="20"/>
+      <path class="p" d="M140 80 V135"/>
+      <path class="p" d="M140 95 L115 120"/>
+      <path class="p" d="M140 95 L165 120"/>
+      <path class="p" d="M140 135 L118 175"/>
+      <path class="p" d="M140 135 L162 175"/>
+    </svg>
+    <div class="word" id="word" aria-live="polite"></div>
+    <p class="msg" id="msg" aria-live="assertive"></p>
+    <div class="kb" id="kb"></div>
+    <button class="btn" id="again" type="button" hidden>Нове слово</button>
+  </section>
+</main>
+<script>
+(function(){
+  
+var WORDS = {
+  "Тварини": [
+    "слон", "жираф", "крокодил", "пінгвін", "дельфін", "білка",
+    "тигр", "лев", "вовк", "лисиця", "ведмідь", "зебра",
+    "кенгуру", "коала", "черепаха", "їжак", "кажан", "носоріг"],
+
+  "Їжа": [
+    "борщ", "вареники", "макарони", "шоколад", "сметана", "банан",
+    "картопля", "морква", "капуста", "огірок", "помідор", "кавун",
+    "полуниця", "малина", "сир", "ковбаса", "млинці", "пельмені"
+  ],
+
+  "Міста й країни": [
+    "львів", "одеса", "харків", "канада", "італія", "португалія",
+    "київ", "луцьк", "рівне", "полтава", "чернівці", "ужгород",
+    "франція", "німеччина", "іспанія", "японія", "бразилія", "австрія"
+  ],
+
+  "Медицина": [
+    "серце", "печінка", "рогівка", "хірург", "рецепт", "вакцина",
+    "стетоскоп", "нирки", "легені", "шлунок", "артерія", "вена",
+    "діагноз", "симптом", "інфекція", "анатомія", "терапія", "біопсія"
+  ]
+};
+
+  var ALPHA="абвгґдеєжзиіїйклмнопрстуфхцчшщьюя".split("");
+  var MAX=6;
+  var all=[];for(var c in WORDS)WORDS[c].forEach(function(w){all.push({c:c,w:w})});
+  var wordEl=document.getElementById("word"),kb=document.getElementById("kb"),msg=document.getElementById("msg"),again=document.getElementById("again"),catEl=document.getElementById("cat"),leftEl=document.getElementById("left"),parts=document.querySelectorAll("svg .p");
+  var cur,guessed,wrong,over,last=-1,keys={};
+  ALPHA.forEach(function(l){
+    var b=document.createElement("button");b.type="button";b.className="k";b.textContent=l;b.setAttribute("aria-label","Літера "+l);
+    b.addEventListener("click",function(){guess(l)});kb.appendChild(b);keys[l]=b;
+  });
+  function start(){
+    var n;do{n=Math.floor(Math.random()*all.length)}while(n===last&&all.length>1);last=n;
+    cur=all[n];guessed={};wrong=0;over=false;msg.textContent="";msg.className="msg";again.hidden=true;
+    ALPHA.forEach(function(l){var b=keys[l];b.disabled=false;b.className="k"});
+    parts.forEach(function(p){p.classList.remove("on")});
+    catEl.textContent="Категорія: "+cur.c;render();
+  }
+  function render(){
+    wordEl.innerHTML="";
+    cur.w.split("").forEach(function(ch){
+      var s=document.createElement("span");s.className="slot";s.textContent=guessed[ch]||over?ch:"";wordEl.appendChild(s);
+    });
+    leftEl.textContent="Залишилось спроб: "+(MAX-wrong);
+  }
+  function guess(l){
+    if(over||guessed[l]||keys[l].disabled)return;
+    var hit=cur.w.indexOf(l)>-1;guessed[l]=true;
+    keys[l].disabled=true;keys[l].classList.add(hit?"ok":"bad");
+    if(!hit){parts[wrong].classList.add("on");wrong++}
+    var won=cur.w.split("").every(function(ch){return guessed[ch]});
+    if(won){over=true;msg.textContent="Ви виграли! Слово: "+cur.w;msg.classList.add("win");end()}
+    else if(wrong>=MAX){over=true;msg.textContent="Ви програли. Слово було: "+cur.w;msg.classList.add("lose");end()}
+    render();
+  }
+  function end(){ALPHA.forEach(function(l){keys[l].disabled=true});again.hidden=false;again.focus()}
+  again.addEventListener("click",start);
+  document.addEventListener("keydown",function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    var l=e.key.toLowerCase();
+    if(keys[l])guess(l);
+    else if(l==="enter"&&over)start();
+  });
+  start();
+})();
+</script>
+</body>
+</html>
